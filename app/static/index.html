@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pancake AI Sales Chatbot — Phân Tích Hội Thoại & Chốt Giá Sàn</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">AI</div>
+        <div>
+          <h1>Pancake AI Bot</h1>
+          <span>Phân tích SĐT &amp; Đàm phán giá</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="connect">
+          <span>1. Kết nối &amp; Thiết lập</span>
+        </button>
+        <button class="nav-btn" data-tab="conversations">
+          <span>2. Quét &amp; Lọc hội thoại SĐT</span>
+          <span class="nav-badge" id="badge-phone-convs">0</span>
+        </button>
+        <button class="nav-btn" data-tab="pricing">
+          <span>3. Duyệt SP &amp; Chốt giá sàn</span>
+          <span class="nav-badge" id="badge-pending-price">0</span>
+        </button>
+        <button class="nav-btn" data-tab="brain">
+          <span>4. Bộ não AI &amp; Kịch bản</span>
+          <span class="nav-badge" id="badge-open-questions">0</span>
+        </button>
+        <button class="nav-btn" data-tab="sandbox">
+          <span>5. Phòng Test Mặc Cả</span>
+        </button>
+        <button class="nav-btn" data-tab="webhook">
+          <span>6. Webhook &amp; Handover</span>
+          <span class="nav-badge" id="badge-bot-mode">TEST</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-secondary btn-sm" id="btn-load-demo">
+          ✨ Nạp dữ liệu mẫu Demo
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-clear-data">
+          🗑 Xóa dữ liệu đã đồng bộ
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h2 id="page-title">1. Kết nối Pancake &amp; Google Gemini</h2>
+          <p id="page-subtitle">Kết nối tài khoản Pancake (pages.fm), cấu hình Gemini AI và nạp hoặc đồng bộ lịch sử hội thoại.</p>
+        </div>
+        <div class="row">
+          <span class="pill pill-blue" id="status-mode-pill">Chế độ: Sandbox (Test)</span>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Hội thoại có SĐT</div>
+          <div class="value" id="kpi-phone-convs">0</div>
+          <div class="sub" id="kpi-total-convs">trên tổng 0 hội thoại</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Sản phẩm tìm thấy</div>
+          <div class="value" id="kpi-total-prods">0</div>
+          <div class="sub" id="kpi-active-prods">0 đang mở bán</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Cần chủ shop chốt giá</div>
+          <div class="value" style="color:#fbbf24" id="kpi-pending-prods">0</div>
+          <div class="sub">Chưa xác nhận mở bán / giá sàn</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Đã học từ hội thoại</div>
+          <div class="value" style="color:#4ade80" id="kpi-analyzed">0</div>
+          <div class="sub" id="kpi-paused">0 hội thoại đang Handover</div>
+        </div>
+      </div>
+
+      <!-- TAB 1: CONNECT & SETUP -->
+      <section class="tab-panel active" id="tab-connect">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>🔌 Kết nối Pancake Chat (pages.fm)</h3>
+              <span class="pill pill-blue">REST API v1/v2</span>
+            </div>
+            <div class="field">
+              <label>Tên Shop &amp; Ngành sản phẩm</label>
+              <div class="grid-2">
+                <input type="text" id="set-shop-name" placeholder="VD: Trầm Hương An Nhiên" />
+                <input type="text" id="set-shop-industry" placeholder="VD: Đồ phong thủy / Nội thất / Đồng hồ..." />
+              </div>
+            </div>
+            <div class="field">
+              <label>Pancake User Access Token (Tùy chọn — dùng để tự liệt kê Fanpage)</label>
+              <div class="row">
+                <input type="password" id="set-user-token" placeholder="Dán access_token từ Cài đặt cá nhân Pancake..." style="flex:1" />
+                <button class="btn btn-secondary btn-sm" id="btn-fetch-pages">Lấy DS Page</button>
+              </div>
+            </div>
+            <div id="pages-picker-wrap" style="display:none; margin-bottom:12px;">
+              <label style="font-size:13px; color:#93c5fd; font-weight:600; display:block; margin-bottom:6px;">Chọn Fanpage cần kết nối:</label>
+              <div class="row">
+                <select id="select-pancake-page" style="flex:1"></select>
+                <button class="btn btn-success btn-sm" id="btn-gen-page-token">Tạo Page Token</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Pancake Page ID</label>
+                <input type="text" id="set-page-id" placeholder="VD: 102938475612345" />
+              </div>
+              <div class="field">
+                <label>Page Access Token</label>
+                <input type="password" id="set-page-token" placeholder="Dán page_access_token..." />
+              </div>
+            </div>
+            <details style="margin-bottom:14px;">
+              <summary style="cursor:pointer; color:#93c5fd; font-size:13px; font-weight:600;">+ Kết nối thêm Pancake POS (tùy chọn nếu có danh mục trên pos.pages.fm)</summary>
+              <div class="grid-2" style="margin-top:10px;">
+                <div class="field">
+                  <label>POS Shop ID</label>
+                  <input type="text" id="set-pos-shop-id" placeholder="VD: 123456" />
+                </div>
+                <div class="field">
+                  <label>POS API Key</label>
+                  <input type="password" id="set-pos-api-key" placeholder="Dán api_key của Pancake POS" />
+                </div>
+              </div>
+            </details>
+            <div class="guide-box">
+              <strong>Cách lấy Token trên Pancake trong 30 giây:</strong><br/>
+              • <b>Page Access Token:</b> Mở Fanpage trên <code>pages.fm</code> → <b>Cài đặt</b> → <b>Công cụ (Tools)</b> → <b>Public API access token</b> → Sao chép <code>Page ID</code> và <code>Page Access Token</code>.<br/>
+              • <b>User Access Token:</b> Mở <code>pages.fm</code> → bấm vào ảnh đại diện (Tài khoản) → <b>Cài đặt cá nhân</b> → Sao chép <code>API Access Token</code>.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>🧠 Kết nối Google Gemini AI</h3>
+              <span class="pill pill-purple">Gemini REST API</span>
+            </div>
+            <div class="field">
+              <label>Google Gemini API Key</label>
+              <div class="row">
+                <input type="password" id="set-gemini-key" placeholder="AIzaSy..." style="flex:1" />
+                <button class="btn btn-secondary btn-sm" id="btn-test-gemini">Kiểm tra Key</button>
+              </div>
+              <span class="muted">Lấy key miễn phí/trả phí tại <b>aistudio.google.com/apikey</b>. Nếu chưa nhập Key, bạn vẫn có thể chạy thử toàn bộ luồng với bộ phân tích &amp; đàm phán nội bộ.</span>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Mô hình Gemini</label>
+                <div class="row">
+                  <select id="set-gemini-model" style="flex:1">
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Khuyên dùng — Mới nhất, nhanh &amp; chuẩn tiếng Việt)</option>
+                    <option value="gemini-3.5-flash">gemini-3.5-flash (Cân bằng tốc độ &amp; phân tích sâu)</option>
+                    <option value="gemini-3.5-pro">gemini-3.5-pro (Phân tích chuyên sâu cao cấp)</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash (Tài khoản cũ)</option>
+                    <option value="gemini-2.5-pro">gemini-2.5-pro (Tài khoản cũ)</option>
+                  </select>
+                  <button class="btn btn-secondary btn-sm" id="btn-fetch-gemini-models" title="Tải danh sách model khả dụng từ API Key của bạn">↻ Tải model</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Chiến lược đàm phán mặc định</label>
+                <select id="set-neg-style">
+                  <option value="linh_hoat_giu_gia">Linh hoạt giữ biên lợi nhuận (3 tầng giá)</option>
+                  <option value="giu_gia_chat">Giữ giá chặt (chỉ lùi khi khách ép mạnh)</option>
+                  <option value="chot_nhanh">Ưu tiên chốt nhanh lấy SĐT</option>
+                </select>
+              </div>
+            </div>
+            <div class="row" style="margin-top:16px;">
+              <button class="btn" id="btn-save-settings">💾 Lưu toàn bộ cấu hình</button>
+              <button class="btn btn-success" id="btn-quick-demo-run">⚡ Chạy thử ngay với dữ liệu mẫu</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONVERSATIONS SYNC & FILTER -->
+      <section class="tab-panel" id="tab-conversations">
+        <div class="card">
+          <div class="card-header">
+            <h3>📅 Lọc hội thoại theo thời gian lần cuối trò chuyện &amp; Số điện thoại</h3>
+          </div>
+          <div class="row" style="align-items:flex-end;">
+            <div class="field" style="margin:0; min-width:170px;">
+              <label>Lần cuối trò chuyện — Từ ngày</label>
+              <input type="date" id="filter-date-from" />
+            </div>
+            <div class="field" style="margin:0; min-width:170px;">
+              <label>Đến ngày</label>
+              <input type="date" id="filter-date-to" />
+            </div>
+            <div class="field" style="margin:0; min-width:200px; flex:1;">
+              <label>Tìm kiếm nhanh (tên khách / SĐT / nội dung)</label>
+              <input type="text" id="filter-search" placeholder="Nhập SĐT hoặc tên khách..." />
+            </div>
+            <label class="row" style="margin-bottom:10px; cursor:pointer; font-size:14px;">
+              <input type="checkbox" id="filter-only-phone" checked />
+              <span>Chỉ lấy hội thoại có SĐT</span>
+            </label>
+          </div>
+          <div class="row" style="margin-top:14px;">
+            <button class="btn btn-secondary" id="btn-filter-convs">🔍 Lọc danh sách</button>
+            <button class="btn" id="btn-sync-pancake">☁️ Đồng bộ từ Pancake API</button>
+            <button class="btn btn-success" id="btn-run-analyze">🧠 Chạy AI Phân Tích (Học kịch bản + Tìm SP + Lọc giá)</button>
+          </div>
+          <p class="muted" style="margin-top:10px;" id="analyze-status-msg">
+            Mẹo: Hệ thống tự động bắt SĐT cả từ metadata Pancake lẫn quét nội dung tin nhắn (hỗ trợ 09x/03x/05x/07x/08x, +84, cách dấu chấm/dấu cách).
+          </p>
+        </div>
+
+        <div class="conv-layout">
+          <div class="conv-list" id="conv-list">
+            <div class="empty-state">Chưa có hội thoại nào. Hãy đồng bộ từ Pancake hoặc bấm "Nạp dữ liệu mẫu Demo".</div>
+          </div>
+          <div class="conv-detail" id="conv-detail">
+            <div class="empty-state">Chọn một hội thoại bên trái để đọc toàn bộ tin nhắn và xem SĐT khách đã để lại.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PRODUCT CATALOG & FLOOR PRICE CONFIRMATION -->
+      <section class="tab-panel" id="tab-pricing">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>💰 AI Hỏi Ngược Chủ Shop: Chốt Sản Phẩm Mở Bán &amp; Mức Giá Cuối Cùng (Giá Sàn)</h3>
+              <p class="muted" style="margin:4px 0 0;">
+                Dưới đây là toàn bộ sản phẩm và lịch sử báo giá / giảm giá tùy hứng AI khai phá được từ các hội thoại có SĐT.
+                Hãy xác nhận sản phẩm nào <b>đang mở bán</b> và điền <b>Mức giá cuối cùng (Giá sàn)</b> — AI Chatbot sẽ có lớp bảo vệ (Guardrail) tuyệt đối không bao giờ bán thấp hơn mức bạn chốt!
+              </p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-toggle-add-prod">+ Thêm sản phẩm thủ công</button>
+          </div>
+
+          <div id="add-prod-form" style="display:none; border-top:1px solid var(--border); padding-top:14px; margin-top:10px;">
+            <div class="grid-3">
+              <div class="field"><label>Tên sản phẩm</label><input type="text" id="new-prod-name" placeholder="VD: Vòng Tay Đá Thạch Anh" /></div>
+              <div class="field"><label>Giá chào ban đầu (VNĐ)</label><input type="number" id="new-prod-ask" placeholder="1200000" /></div>
+              <div class="field"><label>Giá sàn cuối cùng (VNĐ)</label><input type="number" id="new-prod-floor" placeholder="950000" /></div>
+            </div>
+            <button class="btn btn-success btn-sm" id="btn-create-prod">Lưu sản phẩm mới</button>
+          </div>
+        </div>
+
+        <div id="products-list">
+          <div class="empty-state card">Chưa có sản phẩm nào được phân tích. Hãy vào Tab 2 và bấm <b>Chạy AI Phân Tích</b>.</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: AI BRAIN & LEARNED PLAYBOOK -->
+      <section class="tab-panel" id="tab-brain">
+        <!-- Interactive AI Questions Panel -->
+        <div class="card" style="border-color: rgba(245, 158, 11, 0.55);">
+          <div class="card-header">
+            <div>
+              <h3>❓ Thắc mắc AI cần bạn giải đáp để hoàn thiện cách trả lời</h3>
+              <p class="muted" style="margin:4px 0 0;">
+                AI đã quét toàn bộ hội thoại thực tế và tổng hợp các điểm còn chưa thống nhất (cọc, bảo hành, mẫu trả lời nhanh `/aa` `/ac` `/qa`, phụ kiện...).
+                Bạn chỉ cần điền câu trả lời vào từng mục → bấm <b>Lưu</b>, hệ thống sẽ tự động nạp ngay vào Bộ não AI!
+              </p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-toggle-add-rule">+ Thêm quy tắc dạy AI</button>
+          </div>
+
+          <div id="add-rule-form" style="display:none; border-top:1px solid var(--border); padding-top:12px; margin-bottom:14px;">
+            <div class="grid-2">
+              <div class="field"><label>Tình huống / Chủ đề</label><input type="text" id="new-rule-q" placeholder="VD: Khi khách hỏi giao hỏa tốc trong ngày" /></div>
+              <div class="field"><label>Cách AI phải trả lời đúng ý bạn</label><input type="text" id="new-rule-a" placeholder="VD: Nếu ở Hà Nội giao ngay trong 2 tiếng, khách tỉnh chuyển khoản 100% để gửi xe khách." /></div>
+            </div>
+            <button class="btn btn-success btn-sm" id="btn-create-rule">💾 Lưu quy tắc mới vào Bộ não AI</button>
+          </div>
+
+          <div id="ai-questions-list"></div>
+        </div>
+
+        <!-- Quick-Reply Templates & Videos (/aa, /ac, /qa) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>⚡ Thư viện Mẫu Trả Lời Nhanh &amp; Video theo Giới Tính (`/aa`, `/ac`, `/qa`)</h3>
+              <p class="muted" style="margin:4px 0 0;">
+                AI tự động đọc giới tính từ Pancake (<code>page_customer.gender</code>) hoặc tên khách hàng để xưng <b>anh / chị</b> và gọi đúng mẫu trả lời sẵn + danh sách video đi kèm.
+              </p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-toggle-add-tpl">+ Thêm mẫu mới</button>
+          </div>
+
+          <div id="add-tpl-form" style="display:none; border-top:1px solid var(--border); padding-top:12px; margin-bottom:14px;">
+            <div class="grid-3">
+              <div class="field"><label>Mã mẫu (vd /aa, /ac, /qa)</label><input type="text" id="new-tpl-shortcut" placeholder="/vd" /></div>
+              <div class="field"><label>Tên mẫu</label><input type="text" id="new-tpl-name" placeholder="Bộ mẫu khách hỏi..." /></div>
+              <div class="field">
+                <label>Giới tính áp dụng</label>
+                <select id="new-tpl-gender">
+                  <option value="any">Mọi khách</option>
+                  <option value="male">Khách NAM (gọi anh)</option>
+                  <option value="female">Khách NỮ (gọi chị)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>Điều kiện kích hoạt</label><input type="text" id="new-tpl-trigger" placeholder="Khi khách hỏi..." /></div>
+              <div class="field">
+                <label>Phân khúc giá</label>
+                <select id="new-tpl-segment">
+                  <option value="general">Chung</option>
+                  <option value="under_3m">Dưới 3tr</option>
+                  <option value="under_5m">Dưới 5tr</option>
+                  <option value="over_5m">Trên 5tr / Khổng lồ</option>
+                </select>
+              </div>
+            </div>
+            <div class="field"><label>Nội dung mẫu</label><textarea id="new-tpl-content" rows="4" placeholder="Nhập nội dung tin nhắn mẫu..."></textarea></div>
+            <div class="field"><label>Danh sách Video kèm theo (ngăn cách bởi dấu phẩy)</label><input type="text" id="new-tpl-videos" placeholder="VD: Video Luân Thủy Bình, Video Vườn Nhật Bonsai" /></div>
+            <button class="btn btn-success btn-sm" id="btn-create-tpl">💾 Lưu mẫu trả lời mới</button>
+          </div>
+
+          <div id="reply-templates-list"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>🎭 Văn phong &amp; Quy trình bán hàng học được</h3>
+            <div class="field" style="margin-top:12px;">
+              <label>Tóm tắt ngành hàng</label>
+              <input type="text" id="kp-industry" />
+            </div>
+            <div class="field">
+              <label>Văn phong &amp; Cách xưng hô (học từ hội thoại ra SĐT)</label>
+              <textarea id="kp-tone" rows="4"></textarea>
+            </div>
+            <div class="field">
+              <label>Kịch bản tư vấn &amp; Chốt đơn chuẩn</label>
+              <textarea id="kp-playbook" rows="6"></textarea>
+            </div>
+            <button class="btn btn-sm" id="btn-save-knowledge">💾 Lưu tinh chỉnh tri thức</button>
+          </div>
+
+          <div class="card">
+            <h3>📚 FAQ &amp; Cách xử lý mặc cả / từ chối</h3>
+            <div id="kp-faq-list" style="max-height:210px; overflow-y:auto; margin-bottom:14px;"></div>
+            <h4 style="margin:12px 0 8px; font-size:14px; color:#fbbf24;">🛡 Xử lý khi khách chê đắt / mặc cả</h4>
+            <div id="kp-obj-list" style="max-height:210px; overflow-y:auto;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>🤖 Master System Prompt Hoàn Thiện Nhất (Tự động cập nhật khi bạn chốt giá / trả lời thắc mắc)</h3>
+            <div class="row">
+              <button class="btn btn-secondary btn-sm" id="btn-rebuild-prompt">🔄 Biên dịch lại từ bảng giá</button>
+              <button class="btn btn-sm" id="btn-copy-prompt">📋 Copy Prompt</button>
+            </div>
+          </div>
+          <textarea id="kp-system-prompt" rows="16" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px;"></textarea>
+        </div>
+      </section>
+
+      <!-- TAB 5: SANDBOX CHAT TESTER -->
+      <section class="tab-panel" id="tab-sandbox">
+        <div class="sandbox-wrap">
+          <div class="chat-box" style="height:640px;">
+            <div class="card-header" style="padding:12px 16px; margin:0; border-bottom:1px solid var(--border);">
+              <div>
+                <h3 style="margin:0;">🧪 Phòng Test Mặc Cả &amp; Huấn Luyện AI Trực Tiếp</h3>
+                <span class="muted">Đóng vai khách nam/nữ để kiểm tra `/aa`, `/ac`, `/qa`, tách phiên bản, máy khói &amp; giữ giá sàn</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-reset-sandbox">↺ Làm mới</button>
+            </div>
+            <div class="row" style="padding:10px 14px; border-bottom:1px solid var(--border); background:rgba(15,23,42,0.5);">
+              <input type="text" id="sandbox-cust-name" value="Chị Hương" placeholder="Tên khách giả lập (vd: Anh Sơn / Chị Lan)" style="flex:1; min-width:150px;" />
+              <select id="sandbox-cust-gender" style="width:210px;">
+                <option value="auto">Tự động nhận diện giới tính</option>
+                <option value="female">Khách NỮ (xưng chị → /ac)</option>
+                <option value="male">Khách NAM (xưng anh → /aa)</option>
+              </select>
+            </div>
+            <div class="chat-messages" id="sandbox-messages">
+              <div class="bubble bot">
+                Dạ em chào anh/chị ạ! Em đã cập nhật đầy đủ 14 phiên bản sản phẩm, chính sách giữ giá trên 3tr5, luật máy khói, đổi cây giả/tháo tượng Phật +200k và bộ mẫu /aa, /ac, /qa. Anh/chị thử chọn khách Nam hoặc Nữ phía trên rồi test trực tiếp nhé!
+              </div>
+            </div>
+            <div class="quick-prompts">
+              <button class="chip" data-msg="🔥 Sản phẩm dưới 3tr 🔥">🔥 Mẫu dưới 3tr (/aa &amp; /ac)</button>
+              <button class="chip" data-msg="⚡ Sản phẩm khổng lồ (80cmx1m) ban công chung cư, phòng khách ⚡">⚡ Mẫu trên 5tr (/qa)</button>
+              <button class="chip" data-msg="Shop ơi Nguyệt Cốc giá bao nhiêu?">Hỏi Nguyệt Cốc (3 phiên bản)</button>
+              <button class="chip" data-msg="Vườn Nhật Bonsai có máy khói không? Đổi sang cây giả và tháo tượng Phật thì tính sao?">Hỏi máy khói &amp; đổi cây giả</button>
+              <button class="chip" data-msg="Bích Thủy Nhai chậu gốm 12tr bán không shop?">Ép giá dưới sàn Bích Thủy Nhai</button>
+              <button class="chip" data-msg="An Lạc Sơn 40tr chốt luôn nhé shop">Chốt An Lạc Sơn 40tr (check khu vực)</button>
+              <button class="chip" data-msg="Ok chốt nha em, SĐT 0912345678">Gửi SĐT chốt đơn</button>
+            </div>
+            <div class="chat-input-bar">
+              <input type="text" id="sandbox-input" placeholder="Nhập tin nhắn giả lập khách hàng rồi bấm Enter..." />
+              <button class="btn" id="btn-sandbox-send">Gửi</button>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:14px; height:640px; overflow-y:auto;">
+            <div class="card" style="margin:0;">
+              <h3>🔍 Giám sát Giới tính, Mẫu &amp; Giá Sàn</h3>
+              <div id="sandbox-inspector" style="margin-top:10px;">
+                <div class="guide-box">Gửi một tin nhắn bên trái để xem AI nhận diện giới tính, chọn mẫu `/aa`/`/ac`/`/qa` và kiểm tra lớp bảo vệ giá sàn.</div>
+              </div>
+            </div>
+
+            <div class="card" style="margin:0; border-color: rgba(168, 85, 247, 0.55);">
+              <h3>📝 Dạy lại AI ngay tại Phòng Test</h3>
+              <p class="muted" style="margin:4px 0 10px;">Thấy câu trả lời nào chưa đúng ý? Gõ ngay góp ý ở đây để AI học và áp dụng ngay cho lượt chat kế tiếp!</p>
+              <div class="field">
+                <label>Tình huống / Điều chưa ưng</label>
+                <input type="text" id="coach-topic" placeholder="VD: Khi khách hỏi mẫu Quê Nhà có máy khói không..." />
+              </div>
+              <div class="field">
+                <label>Cách bạn muốn AI trả lời chuẩn</label>
+                <textarea id="coach-rule" rows="3" placeholder="VD: Báo rõ Quê Nhà không kèm máy khói, nếu khách muốn thêm thì +150k..."></textarea>
+              </div>
+              <button class="btn btn-success btn-sm" id="btn-coach-save" style="width:100%;">✨ Lưu dạy AI &amp; Cập nhật ngay</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: WEBHOOK & HUMAN HANDOVER -->
+      <section class="tab-panel" id="tab-webhook">
+        <div class="grid-2">
+          <div class="card">
+            <h3>⚙️ Chế độ vận hành trên Pancake</h3>
+            <div class="field" style="margin-top:12px;">
+              <label>Chế độ trả lời Webhook</label>
+              <select id="wh-bot-mode">
+                <option value="sandbox">🧪 Sandbox — Chỉ test nội bộ, KHÔNG gửi tin nhắn ra khách thật</option>
+                <option value="copilot">🧑‍💻 Copilot — Nhận Webhook &amp; gợi ý câu trả lời vào Nhật ký để nhân viên duyệt</option>
+                <option value="auto">🚀 Auto 100% — Tự động trả lời thật lên Pancake (tự dừng khi nhân viên nhắn tay)</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Tạm dừng Bot khi nhân viên nhắn tay (phút)</label>
+                <input type="number" id="wh-handover-minutes" value="60" min="5" max="1440" />
+              </div>
+              <div class="field">
+                <label>Tự tạm dừng Bot sau khi khách gửi SĐT</label>
+                <select id="wh-pause-on-phone">
+                  <option value="1">Có — Xác nhận SĐT xong nhường nhân viên gọi giao hàng</option>
+                  <option value="0">Không — Bot tiếp tục hỗ trợ trả lời</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn" id="btn-save-wh-mode">💾 Cập nhật chế độ vận hành</button>
+
+            <div class="guide-box" style="margin-top:16px;">
+              <strong>🔗 Đường dẫn Webhook để dán vào Pancake:</strong><br/>
+              <code id="webhook-url-display">http://127.0.0.1:8787/webhook/pancake</code><br/>
+              <span class="muted">Khi triển khai thật, dùng <code>cloudflared tunnel --url http://127.0.0.1:8787</code> (hoặc VPS/Render) để lấy link HTTPS công khai, sau đó dán vào Pancake → Cài đặt → Webhook (chọn sự kiện tin nhắn).</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>⚡ Mô phỏng Webhook &amp; Kiểm tra Human Handover</h3>
+            <p class="muted">Kiểm chứng cơ chế tự động dừng bot khi nhân viên nhảy vào chat trực tiếp tại đây.</p>
+            <div class="field">
+              <label>ID Hội thoại mô phỏng</label>
+              <input type="text" id="sim-conv-id" value="live_test_conv_01" />
+            </div>
+            <div class="field">
+              <label>Nội dung tin nhắn</label>
+              <input type="text" id="sim-msg-text" value="Shop ơi Vòng Trầm Hương 108 Hạt 6ly giá sao ạ?" />
+            </div>
+            <div class="row">
+              <button class="btn btn-sm" id="btn-sim-customer">👤 Giả lập KHÁCH nhắn</button>
+              <button class="btn btn-warning btn-sm" id="btn-sim-staff">🧑‍💼 Giả lập NHÂN VIÊN nhắn tay (Kích hoạt Handover)</button>
+              <button class="btn btn-success btn-sm" id="btn-sim-resume">▶ Bật lại Bot cho hội thoại này</button>
+            </div>
+            <pre id="sim-output" style="margin-top:12px; background:#0f172a; padding:12px; border-radius:10px; font-size:12px; max-height:190px; overflow:auto; border:1px solid var(--border);">Kết quả mô phỏng Webhook sẽ hiển thị ở đây...</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>📜 Nhật ký hoạt động Chatbot &amp; Handover</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-logs">🔄 Tải lại</button>
+          </div>
+          <div id="logs-list" style="max-height:360px; overflow-y:auto;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
